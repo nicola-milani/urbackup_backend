@@ -108,6 +108,11 @@ namespace
 {
 	void setLoginRights(Helper& helper, JSON::Object& ret)
 	{
+		SUser* session = helper.getSession();
+		if (session != NULL)
+		{
+			ret.set("username", session->mStr["username"]);
+		}
 		ret.set("status", helper.getRights("status") );
 		ret.set("graph", helper.getRights("piegraph"));
 		ret.set("progress", helper.getRights("progress") );

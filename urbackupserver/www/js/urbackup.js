@@ -122,7 +122,7 @@ function startup()
 	g.refresh_timeout=-1;
 	//Resume the session of this tab if the page was reloaded
 	g.session=getStoredSession();
-	I('logout_item').style.display="none";
+	showUserMenu(null);
 	I('main_nav').innerHTML="";
 	I('nav_pos').innerHTML="";
 	
@@ -306,7 +306,7 @@ function try_anonymous_login(data)
 			if(data.status)
 			{
 				setAllowedNavItems(data);
-				I('logout_item').style.display="inline";
+				showUserMenu(data.username);
 			}
 			build_main_nav();
 			show_status1();
@@ -4921,10 +4921,20 @@ function login3(data)
 	
 	storeSession(g.session);
 	setAllowedNavItems(data);
-	I('logout_item').style.display="inline";
+	showUserMenu(data.username);
 	
 	build_main_nav();
 	show_status1();
+}
+function showUserMenu(username)
+{
+	if(username==null)
+	{
+		I('user_menu').style.display="none";
+		return;
+	}
+	I('user_menu_name').textContent=username;
+	I('user_menu').style.display="block";
 }
 function logout()
 {
