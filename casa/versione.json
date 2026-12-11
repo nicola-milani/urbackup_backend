@@ -1,4 +1,4 @@
 {
-	"server": {"full_numeric": "2.5.38", "full": "2.5.38-casa1", "short": "2.5.38"},
+	"server": {"full_numeric": "2.5.38", "full": "2.5.38-casa2", "short": "2.5.38"},
 	"client": {"full_numeric": "2.5.32.0", "full": "2.5.32", "short": "2.5.32"}
 }

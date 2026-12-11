@@ -8,7 +8,9 @@ A ogni push il workflow `.github/workflows/casa.yml` costruisce il pacchetto `.d
 uguale a `uroni/urbackup-server`), e la pubblica come
 `ghcr.io/nicola-milani/urbackup-server:<ramo>-<commit>` per amd64 e arm64.
 
-Correzioni incluse in `casa-2.5.38` (versione `2.5.38-casa1`):
+Correzioni incluse in `casa-2.5.38` (versione `2.5.38-casa2`):
 
 - `fix-ldap-map-parsing`: più mappature LDAP separate da `/` (`ldap_group_rights_map`,
   `ldap_class_rights_map`).
+- `fix-session-key-log`: il log non riporta più la chiave di sessione delle connessioni cifrate
+  (`Encrypting with key …` nel log in diretta).
