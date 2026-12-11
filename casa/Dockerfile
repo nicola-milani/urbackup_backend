@@ -29,7 +29,7 @@ RUN dry="http://deb.debian.org/debian ${DEBIAN} contrib" && \
     export DEBIAN_FRONTEND=noninteractive && \
     apt-get update && apt-get install -y adduser && \
     echo "urbackup-server urbackup/backuppath string /backups" | debconf-set-selections && \
-    apt-get install -y --no-install-recommends /root/urbackup-server.deb ${BTRFS:+btrfs-progs} ${ZFS:+zfsutils-linux} && \
+    apt-get install -y --no-install-recommends /root/urbackup-server.deb ca-certificates ${BTRFS:+btrfs-progs} ${ZFS:+zfsutils-linux} && \
     apt-get clean && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/${DEBIAN}-contrib.list /root/urbackup-server.deb && \
     cp -R /usr/share/urbackup /web-backup && chmod +x /usr/bin/entrypoint.sh
 EXPOSE 55413 55414 55415 35623/udp
