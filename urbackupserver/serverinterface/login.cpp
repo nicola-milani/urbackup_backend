@@ -212,6 +212,22 @@ ACTION_IMPL(login)
 	{
 		ret.set("lang", helper.getLanguage());
 
+		if (has_session && POST["logout"] == "1")
+		{
+			SUser* session = helper.getSession();
+			if (session != NULL)
+			{
+				session->mStr["login"].clear();
+				session->id = SESSION_ID_INVALID;
+			}
+			helper.releaseAll();
+			// May fail if the session is still used by another request. It is invalid in any case.
+			Server->getSessionMgr()->RemoveSession(ses);
+			ret.set("logged_out", true);
+			helper.Write(ret.stringify(false));
+			return;
+		}
+
 		if (has_session)
 		{
 			// Session of a user that is already logged in (e.g. the web interface was reloaded)
