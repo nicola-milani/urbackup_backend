@@ -1,0 +1,32 @@
+# Immagine del server come uroni/urbackup-server (stesso entrypoint e stessa installazione),
+# ma con il pacchetto costruito da questo ramo invece di quello scaricato da urbackup.org.
+ARG DEBIAN=trixie
+
+FROM debian:${DEBIAN} AS build
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential autoconf automake libtool pkg-config debhelper fakeroot \
+      libfuse-dev libcurl4-openssl-dev zlib1g-dev \
+      wget ca-certificates unzip perl python3 git
+WORKDIR /src/urbackup
+COPY . .
+RUN casa/build-deb.sh
+
+FROM debian:${DEBIAN}
+ARG DEBIAN
+ARG BTRFS=1
+ARG ZFS
+LABEL org.opencontainers.image.source=https://github.com/nicola-milani/urbackup_backend
+COPY casa/entrypoint.sh /usr/bin/
+COPY --from=build /src/urbackup/output/urbackup-server_*.deb /root/urbackup-server.deb
+RUN dry="http://deb.debian.org/debian ${DEBIAN} contrib" && \
+    echo "deb $dry\ndeb-src $dry" >/etc/apt/sources.list.d/${DEBIAN}-contrib.list && \
+    export DEBIAN_FRONTEND=noninteractive && \
+    apt-get update && apt-get install -y adduser && \
+    echo "urbackup-server urbackup/backuppath string /backups" | debconf-set-selections && \
+    apt-get install -y --no-install-recommends /root/urbackup-server.deb ${BTRFS:+btrfs-progs} ${ZFS:+zfsutils-linux} && \
+    apt-get clean && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/${DEBIAN}-contrib.list /root/urbackup-server.deb && \
+    cp -R /usr/share/urbackup /web-backup && chmod +x /usr/bin/entrypoint.sh
+EXPOSE 55413 55414 55415 35623/udp
+VOLUME ["/var/urbackup", "/var/log", "/backups"]
+ENTRYPOINT ["/usr/bin/entrypoint.sh"]
+CMD ["run"]
