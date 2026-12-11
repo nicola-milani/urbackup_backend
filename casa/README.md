@@ -8,7 +8,7 @@ A ogni push il workflow `.github/workflows/casa.yml` costruisce il pacchetto `.d
 uguale a `uroni/urbackup-server`), e la pubblica come
 `ghcr.io/nicola-milani/urbackup-server:<ramo>-<commit>` per amd64 e arm64.
 
-Correzioni incluse in `casa-2.5.38` (versione `2.5.38-casa3`):
+Correzioni incluse in `casa-2.5.38` (versione `2.5.38-casa4`):
 
 - `fix-ldap-map-parsing`: più mappature LDAP separate da `/` (`ldap_group_rights_map`,
   `ldap_class_rights_map`).
@@ -17,4 +17,4 @@ Correzioni incluse in `casa-2.5.38` (versione `2.5.38-casa3`):
 - `fix-ldap-username-field` (dal ramo `2.5.x`): campo utente visibile nel login se l'LDAP è attivo,
   anche con un solo utente locale.
 - `fix-keep-session-on-reload` (dal ramo `2.5.x`): la sessione dell'interfaccia sopravvive al
-  refresh della pagina (sessionStorage della scheda).
+  refresh della pagina (sessionStorage della scheda); voce "Esci" (logout) nel piè di pagina.
