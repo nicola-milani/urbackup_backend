@@ -1411,6 +1411,61 @@ std::string ServerSettings::ldapMapToString( const std::map<std::string, std::st
 	return ret;
 }
 
+SOIDCSettings ServerSettings::getOIDCSettings()
+{
+	std::auto_ptr<ISettingsReader> settings_client, settings_default, settings_global;
+	int setting_default_id;
+	createSettingsReaders(db, clientid, settings_default, settings_client, settings_global, setting_default_id);
+	SOIDCSettings oidc_settings;
+	oidc_settings.login_enabled = settings_default->getValue("oidc_login_enabled", "false")=="true";
+
+	oidc_settings.issuer = settings_default->getValue("oidc_issuer", "");
+	oidc_settings.client_id = settings_default->getValue("oidc_client_id", "");
+	oidc_settings.client_secret = settings_default->getValue("oidc_client_secret", "");
+	oidc_settings.redirect_uri = settings_default->getValue("oidc_redirect_uri", "");
+	oidc_settings.scopes = settings_default->getValue("oidc_scopes", "openid profile groups");
+	oidc_settings.username_claim = settings_default->getValue("oidc_username_claim", "preferred_username");
+	oidc_settings.groups_claim = settings_default->getValue("oidc_groups_claim", "groups");
+	oidc_settings.group_rights_map = parseOIDCMap(settings_default->getValue("oidc_group_rights_map", ""));
+
+	return oidc_settings;
+}
+
+std::vector<std::pair<std::string, std::string> > ServerSettings::parseOIDCMap(const std::string& data)
+{
+	std::vector<std::string> mappings;
+	std::vector<std::pair<std::string, std::string> > ret;
+	Tokenize(data, mappings, "/");
+	for(size_t i=0;i<mappings.size();++i)
+	{
+		if(mappings[i].find("==>")==std::string::npos)
+		{
+			continue;
+		}
+		std::string source = trim(getuntil("==>", mappings[i]));
+		std::string target = trim(getafter("==>", mappings[i]));
+		if(!source.empty())
+		{
+			ret.push_back(std::make_pair(source, target));
+		}
+	}
+	return ret;
+}
+
+std::string ServerSettings::oidcMapToString(const std::vector<std::pair<std::string, std::string> >& oidc_map)
+{
+	std::string ret;
+	for(size_t i=0;i<oidc_map.size();++i)
+	{
+		if(!ret.empty())
+		{
+			ret+="/";
+		}
+		ret+=oidc_map[i].first+"==>"+oidc_map[i].second;
+	}
+	return ret;
+}
+
 template<typename T>
 T ret_identity(const T& str)
 {

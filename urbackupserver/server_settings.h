@@ -182,6 +182,25 @@ struct SLDAPSettings
 	std::map<std::string, std::string> class_rights_map;
 };
 
+struct SOIDCSettings
+{
+	SOIDCSettings()
+		: login_enabled(false)
+	{
+
+	}
+
+	bool login_enabled;
+	std::string issuer;
+	std::string client_id;
+	std::string client_secret;
+	std::string redirect_uri;
+	std::string scopes;
+	std::string username_claim;
+	std::string groups_claim;
+	std::vector<std::pair<std::string, std::string> > group_rights_map;
+};
+
 struct STimeSpan
 {
 	STimeSpan(void): dayofweek(-1), numdays(7) {}
@@ -261,6 +280,10 @@ public:
 
 	std::string ldapMapToString(const std::map<std::string, std::string>& ldap_map);
 
+	SOIDCSettings getOIDCSettings();
+
+	static std::string oidcMapToString(const std::vector<std::pair<std::string, std::string> >& oidc_map);
+
 	static void createSettingsReaders(IDatabase* db, int clientid, std::auto_ptr<ISettingsReader>& settings_default,
 		std::auto_ptr<ISettingsReader>& settings_client, std::auto_ptr<ISettingsReader>& settings_global, int& settings_default_id);
 
@@ -314,6 +337,7 @@ private:
 	void readFloatClientSetting(IQuery* q_get_client_setting, const std::string& name, float* output, bool allow_client_value = true);
 
 	void updateInternal(bool* was_updated);
+	static std::vector<std::pair<std::string, std::string> > parseOIDCMap(const std::string& data);
 
 	SSettings* local_settings;
 #ifndef NDEBUG

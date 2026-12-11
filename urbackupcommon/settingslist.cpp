@@ -279,3 +279,18 @@ std::vector<std::string> getLdapSettingsList(void)
 	ret.push_back("ldap_class_rights_map");
 	return ret;
 }
+
+std::vector<std::string> getOIDCSettingsList(void)
+{
+	std::vector<std::string> ret;
+	ret.push_back("oidc_login_enabled");
+	ret.push_back("oidc_issuer");
+	ret.push_back("oidc_client_id");
+	ret.push_back("oidc_client_secret");
+	ret.push_back("oidc_redirect_uri");
+	ret.push_back("oidc_scopes");
+	ret.push_back("oidc_username_claim");
+	ret.push_back("oidc_groups_claim");
+	ret.push_back("oidc_group_rights_map");
+	return ret;
+}

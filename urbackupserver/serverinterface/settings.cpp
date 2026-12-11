@@ -29,6 +29,7 @@
 #include "../server_archive.h"
 #include "../dao/ServerBackupDao.h"
 #include "../server.h"
+#include <algorithm>
 
 extern IUrlFactory *url_fak;
 extern ICryptoFactory *crypto_fak;
@@ -272,6 +273,62 @@ void getLdapSettings(JSON::Object &obj, IDatabase *db, ServerSettings &settings)
 	obj.set("ldap_group_rights_map", settings.ldapMapToString(ldap_settings.group_rights_map));
 	obj.set("ldap_class_rights_map", settings.ldapMapToString(ldap_settings.class_rights_map));
 #undef SET_SETTING
+}
+
+void getOIDCSettings(JSON::Object &obj, ServerSettings &settings)
+{
+	SOIDCSettings oidc_settings = settings.getOIDCSettings();
+#define SET_SETTING(x) obj.set("oidc_" #x, oidc_settings.x);
+
+	SET_SETTING(login_enabled);
+	SET_SETTING(issuer);
+	SET_SETTING(client_id);
+	obj.set("oidc_client_secret", oidc_settings.client_secret.empty() ? std::string() : std::string("****"));
+	SET_SETTING(redirect_uri);
+	SET_SETTING(scopes);
+	SET_SETTING(username_claim);
+	SET_SETTING(groups_claim);
+	obj.set("oidc_group_rights_map", ServerSettings::oidcMapToString(oidc_settings.group_rights_map));
+#undef SET_SETTING
+}
+
+std::string checkOIDCProvider(std::string issuer)
+{
+	if(url_fak==NULL)
+	{
+		return "URL module not loaded";
+	}
+
+	issuer = trim(issuer);
+	while(!issuer.empty() && issuer[issuer.size()-1]=='/')
+	{
+		issuer.erase(issuer.size()-1);
+	}
+
+	if(issuer.empty())
+	{
+		return "No issuer set";
+	}
+
+	if(!next(issuer, 0, "http://") && !next(issuer, 0, "https://"))
+	{
+		return "The issuer has to be a http:// or https:// URL";
+	}
+
+	std::string errmsg;
+	std::string config = url_fak->downloadString(issuer + "/.well-known/openid-configuration", std::string(), &errmsg);
+	if(!errmsg.empty())
+	{
+		return errmsg;
+	}
+
+	if(config.find("\"issuer\"")==std::string::npos
+		|| config.find("\"authorization_endpoint\"")==std::string::npos)
+	{
+		return "The OpenID configuration of the issuer is not valid";
+	}
+
+	return "ok";
 }
 
 void updateSetting(const std::string &key, const std::string &value, IQuery *q_get, IQuery *q_update, IQuery *q_insert, int* use=NULL, int64* use_last_modified=NULL)
@@ -744,6 +801,10 @@ ACTION_IMPL(settings)
 			if(helper.getRights("ldap_settings")=="all" && url_fak!=NULL )
 			{
 				navitems.set("ldap", true);
+			}
+			if(helper.getRights("oidc_settings")=="all" && url_fak!=NULL )
+			{
+				navitems.set("oidc", true);
 			}
 			if(crypto_fak!=NULL)
 			{
@@ -1300,6 +1361,30 @@ ACTION_IMPL(settings)
 			getLdapSettings(obj, db, serv_settings);
 			ret.set("settings", obj);
 			ret.set("sa", sa);
+		}
+		if(sa=="oidc_save" && helper.getRights("oidc_settings")=="all")
+		{
+			std::vector<std::string> oidc_settings_list = getOIDCSettingsList();
+			if(POST["oidc_client_secret"]=="****")
+			{
+				oidc_settings_list.erase(std::remove(oidc_settings_list.begin(), oidc_settings_list.end(),
+					std::string("oidc_client_secret")), oidc_settings_list.end());
+			}
+			updateSettingsWithList(POST, db, oidc_settings_list);
+			ret.set("saved_ok", true);
+			sa="oidc";
+		}
+		if( sa=="oidc" && helper.getRights("oidc_settings")=="all")
+		{
+			JSON::Object obj;
+			ServerSettings serv_settings(db);
+			getOIDCSettings(obj, serv_settings);
+			ret.set("settings", obj);
+			ret.set("sa", sa);
+		}
+		if( sa=="oidc_check" && helper.getRights("oidc_settings")=="all")
+		{
+			ret.set("oidc_check", checkOIDCProvider(UnescapeSQLString(POST["oidc_issuer"])));
 		}
 	}
 	else

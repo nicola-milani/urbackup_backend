@@ -20,6 +20,7 @@
 
 #include "action_header.h"
 #include "login.h"
+#include "../server_settings.h"
 
 #ifndef _WIN32
 #include <syslog.h>
@@ -232,13 +233,19 @@ ACTION_IMPL(login)
 		}
 
 		const bool ldap_enabled = helper.ldapEnabled();
+		ServerSettings server_settings(db);
+		const bool oidc_enabled = server_settings.getOIDCSettings().login_enabled;
 		db_results res=db->Read("SELECT name FROM settings_db.si_users LIMIT 2");
-		if( !res.empty() || ldap_enabled)
+		if( !res.empty() || ldap_enabled || oidc_enabled)
 		{
 			ret.set("success", JSON::Value(false) );
 			if(ldap_enabled)
 			{
 				ret.set("ldap_enabled", true);
+			}
+			if(oidc_enabled)
+			{
+				ret.set("oidc_enabled", true);
 			}
 			if(res.size()==1 && helper.allowUserEnumeration())
 			{
