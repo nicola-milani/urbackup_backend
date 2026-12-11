@@ -9,3 +9,4 @@ std::vector<std::string> getGlobalizedSettingsList(void);
 std::vector<std::string> getLocalizedSettingsList(void);
 std::vector<std::string> getGlobalSettingsList(void);
 std::vector<std::string> getLdapSettingsList(void);
+std::vector<std::string> getOIDCSettingsList(void);
