@@ -292,5 +292,6 @@ std::vector<std::string> getOIDCSettingsList(void)
 	ret.push_back("oidc_username_claim");
 	ret.push_back("oidc_groups_claim");
 	ret.push_back("oidc_group_rights_map");
+	ret.push_back("oidc_allow_insecure_http");
 	return ret;
 }

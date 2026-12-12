@@ -289,10 +289,11 @@ void getOIDCSettings(JSON::Object &obj, ServerSettings &settings)
 	SET_SETTING(username_claim);
 	SET_SETTING(groups_claim);
 	obj.set("oidc_group_rights_map", ServerSettings::oidcMapToString(oidc_settings.group_rights_map));
+	SET_SETTING(allow_insecure_http);
 #undef SET_SETTING
 }
 
-std::string checkOIDCProvider(std::string issuer)
+std::string checkOIDCProvider(std::string issuer, bool allow_insecure_http)
 {
 	if(url_fak==NULL)
 	{
@@ -310,9 +311,16 @@ std::string checkOIDCProvider(std::string issuer)
 		return "No issuer set";
 	}
 
-	if(!next(issuer, 0, "http://") && !next(issuer, 0, "https://"))
+	if(!next(issuer, 0, "https://"))
 	{
-		return "The issuer has to be a http:// or https:// URL";
+		if(!next(issuer, 0, "http://"))
+		{
+			return "The issuer has to be a https:// URL";
+		}
+		if(!allow_insecure_http)
+		{
+			return "The issuer has to be a https:// URL (http:// only with oidc_allow_insecure_http)";
+		}
 	}
 
 	std::string errmsg;
@@ -1384,7 +1392,9 @@ ACTION_IMPL(settings)
 		}
 		if( sa=="oidc_check" && helper.getRights("oidc_settings")=="all")
 		{
-			ret.set("oidc_check", checkOIDCProvider(UnescapeSQLString(POST["oidc_issuer"])));
+			ServerSettings serv_settings(db);
+			ret.set("oidc_check", checkOIDCProvider(UnescapeSQLString(POST["oidc_issuer"]),
+				serv_settings.getOIDCSettings().allow_insecure_http));
 		}
 	}
 	else

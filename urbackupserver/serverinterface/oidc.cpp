@@ -26,7 +26,13 @@
 * <transit session id>.<random state>. oidc_callback removes the transit session
 * (single use), exchanges the code at the token endpoint, checks the ID token
 * claims and creates a new session with the rights of the first group of the
-* token that matches the group to rights mapping.
+* token that matches the group to rights mapping. The answer page stores the
+* new session only if the browser has the state of oidc_start in its
+* sessionStorage (login CSRF).
+*
+* The issuer and the endpoints have to be https:// URLs (http:// only with the
+* setting oidc_allow_insecure_http, for tests). Requests to the provider do
+* not follow redirects.
 *
 * The signature of the ID token is not checked: the ID token is only taken from
 * the direct (TLS) response of the token endpoint, never from the browser
@@ -144,9 +150,22 @@ namespace
 		return issuer;
 	}
 
-	bool isHttpUrl(const std::string& url)
+	bool isAllowedUrl(const std::string& url, const SOIDCSettings& settings)
 	{
-		return next(url, 0, "https://") || next(url, 0, "http://");
+		//Without a signature check, TLS is the only protection of the ID token
+		return next(url, 0, "https://")
+			|| (settings.allow_insecure_http && next(url, 0, "http://"));
+	}
+
+	std::string logSafe(const std::string& str)
+	{
+		std::string ret;
+		for (size_t i = 0; i < str.size() && i < 256; ++i)
+		{
+			unsigned char ch = static_cast<unsigned char>(str[i]);
+			ret += (ch < 0x20 || ch == 0x7F) ? '?' : static_cast<char>(ch);
+		}
+		return ret;
 	}
 
 	bool constantTimeEquals(const std::string& a, const std::string& b)
@@ -178,6 +197,7 @@ namespace
 		params["timeout"] = oidc_http_timeout_s;
 		params["connecttimeout"] = oidc_http_timeout_s;
 		params["addheader0"] = "Accept: application/json";
+		params["follow_location"] = "0";
 
 		std::string body;
 		long http_code = 0;
@@ -209,9 +229,9 @@ namespace
 	bool discoverProvider(const SOIDCSettings& settings, SOIDCProvider& provider)
 	{
 		std::string issuer = normalizeIssuer(settings.issuer);
-		if (issuer.empty() || !isHttpUrl(issuer))
+		if (issuer.empty() || !isAllowedUrl(issuer, settings))
 		{
-			Server->Log("OpenID Connect: issuer is not a http:// or https:// URL", LL_ERROR);
+			Server->Log("OpenID Connect: issuer is not a https:// URL (http:// only with oidc_allow_insecure_http)", LL_ERROR);
 			return false;
 		}
 
@@ -232,16 +252,17 @@ namespace
 		provider.token_endpoint = jsonString(config, "token_endpoint");
 		provider.userinfo_endpoint = jsonString(config, "userinfo_endpoint");
 
-		if (!isHttpUrl(provider.authorization_endpoint)
-			|| !isHttpUrl(provider.token_endpoint))
+		if (!isAllowedUrl(provider.authorization_endpoint, settings)
+			|| !isAllowedUrl(provider.token_endpoint, settings))
 		{
 			Server->Log("OpenID Connect: provider configuration has no valid authorization or token endpoint", LL_ERROR);
 			return false;
 		}
 
 		if (!provider.userinfo_endpoint.empty()
-			&& !isHttpUrl(provider.userinfo_endpoint))
+			&& !isAllowedUrl(provider.userinfo_endpoint, settings))
 		{
+			Server->Log("OpenID Connect: userinfo endpoint is not a https:// URL, not using it", LL_WARNING);
 			provider.userinfo_endpoint.clear();
 		}
 
@@ -253,6 +274,12 @@ namespace
 		if (!claims.isObject())
 		{
 			err = "ID token is not valid";
+			return false;
+		}
+
+		if (jsonString(claims, "sub").empty())
+		{
+			err = "ID token has no subject (sub)";
 			return false;
 		}
 
@@ -401,7 +428,8 @@ namespace
 		return ret;
 	}
 
-	void writeCallbackPage(THREAD_ID tid, const std::string& ui, const std::string& session, const std::string& error)
+	void writeCallbackPage(THREAD_ID tid, const std::string& ui, const std::string& session,
+		const std::string& expected_state, const std::string& error)
 	{
 		const bool www2 = ui == "www2";
 		const std::string target = www2 ? "./www2/" : "./";
@@ -409,7 +437,14 @@ namespace
 		std::string page = "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>UrBackup</title></head><body>\n";
 		if (!session.empty())
 		{
+			//Login CSRF protection: only store the session if this browser started
+			//the login (the web interface stores the state of oidc_start)
+			page += "<p id=\"oidc_error\" hidden>Login failed: the login was not started in this browser.</p>\n";
+			page += "<p id=\"oidc_back\" hidden><a href=\"" + EscapeHTML(target) + "\">Back to the login</a></p>\n";
 			page += "<script>\n";
+			page += "var started = null;\n";
+			page += "try { started = sessionStorage.getItem(\"urbackup_oidc_state\"); sessionStorage.removeItem(\"urbackup_oidc_state\"); } catch (e) {}\n";
+			page += "if (started !== null && started === " + jsString(expected_state) + ") {\n";
 			if (www2)
 			{
 				page += "localStorage.setItem(\"ses\", " + jsString(session) + ");\n";
@@ -419,11 +454,16 @@ namespace
 				page += "sessionStorage.setItem(\"urbackup_session\", " + jsString(session) + ");\n";
 			}
 			page += "location.replace(\"" + target + "\");\n";
+			page += "} else {\n";
+			page += "document.getElementById(\"oidc_error\").hidden = false;\n";
+			page += "document.getElementById(\"oidc_back\").hidden = false;\n";
+			page += "}\n";
 			page += "</script>\n";
 			page += "<noscript><p>JavaScript is required.</p></noscript>\n";
 		}
 		else
 		{
+			page += "<script>try { sessionStorage.removeItem(\"urbackup_oidc_state\"); } catch (e) {}</script>\n";
 			page += "<p id=\"oidc_error\">Login failed: " + EscapeHTML(error) + "</p>\n";
 			page += "<p><a href=\"" + EscapeHTML(target) + "\">Back to the login</a></p>\n";
 		}
@@ -443,7 +483,11 @@ namespace
 		bool rate_limit;
 		std::string ui;
 		std::string username;
+		std::string sub;
 		std::string session;
+		//<transit session>.<state>, as returned by oidc_start: the page only stores
+		//the session if the browser started the login with this state
+		std::string expected_state;
 	};
 
 	void oidcLogin(Helper& helper, str_map& GET, str_map& PARAMS, str_map& ses_post, THREAD_ID tid, SOIDCLoginResult& result)
@@ -496,6 +540,8 @@ namespace
 			result.error = "The login request is not valid or has expired. Please try again.";
 			return;
 		}
+
+		result.expected_state = transit_ses + "." + stored_state;
 
 		if (GET.find("error") != GET.end())
 		{
@@ -580,6 +626,7 @@ namespace
 			return;
 		}
 
+		result.sub = jsonString(claims, "sub");
 		std::string username = jsonString(claims, settings.username_claim);
 		Json::Value groups;
 		if (claims.isMember(settings.groups_claim))
@@ -597,9 +644,7 @@ namespace
 			Json::Value userinfo;
 			if (requestJson(provider.userinfo_endpoint, params, userinfo, "userinfo"))
 			{
-				std::string sub = jsonString(claims, "sub");
-				std::string userinfo_sub = jsonString(userinfo, "sub");
-				if (!sub.empty() && !userinfo_sub.empty() && sub != userinfo_sub)
+				if (jsonString(userinfo, "sub") != result.sub)
 				{
 					result.error = "The user info does not belong to the user of the ID token";
 					return;
@@ -616,8 +661,11 @@ namespace
 			}
 		}
 
+		//The user did authenticate at the provider, but may not log in here:
+		//not a guessing attempt, not counted towards the failed login rate limit
 		if (username.empty())
 		{
+			result.rate_limit = false;
 			result.error = "The OpenID Connect provider did not return a user name";
 			return;
 		}
@@ -627,6 +675,7 @@ namespace
 		std::string rights = oidcRights(groups, settings);
 		if (rights.empty())
 		{
+			result.rate_limit = false;
 			result.error = "The user has no rights on this server";
 			return;
 		}
@@ -714,6 +763,8 @@ ACTION_IMPL(oidc_start)
 				"&code_challenge_method=S256";
 
 			ret.set("url", url);
+			//The web interface keeps it in sessionStorage["urbackup_oidc_state"], see oidc_callback
+			ret.set("state", ses + "." + state);
 		}
 	}
 
@@ -735,7 +786,7 @@ ACTION_IMPL(oidc_callback)
 
 	if (result.session.empty())
 	{
-		Server->Log("OpenID Connect login failed: " + result.error, LL_WARNING);
+		Server->Log("OpenID Connect login failed for user \"" + logSafe(result.username) + "\" (sub \"" + logSafe(result.sub) + "\"): " + result.error, LL_WARNING);
 		logFailedLogin(helper, PARAMS, result.username, LoginMethod_OIDC);
 		if (result.rate_limit)
 		{
@@ -744,10 +795,11 @@ ACTION_IMPL(oidc_callback)
 	}
 	else
 	{
+		Server->Log("OpenID Connect login of user \"" + logSafe(result.username) + "\" (sub \"" + logSafe(result.sub) + "\")", LL_INFO);
 		logSuccessfulLogin(helper, PARAMS, result.username, LoginMethod_OIDC);
 	}
 
-	writeCallbackPage(tid, result.ui, result.session, result.error);
+	writeCallbackPage(tid, result.ui, result.session, result.expected_state, result.error);
 }
 
 #endif //CLIENT_ONLY
