@@ -385,6 +385,7 @@ function showLocalLogin()
 {
 	I('local_login').style.display="";
 	I('other_login_row').style.display="none";
+	if(I('oidc_or')) I('oidc_or').style.display="";
 	focusLocalLogin();
 	return false;
 }
