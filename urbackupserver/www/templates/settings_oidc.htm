@@ -9,6 +9,12 @@
 				</div>
 			</div>
 			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_login_default">{tMake SSO the default login}:</label>
+				<div class="col-sm-6">
+					<label><input type="checkbox" id="oidc_login_default" value="false" {oidc_login_default}/></label>
+				</div>
+			</div>
+			<div class="form-group">
 				<label class="col-sm-3 control-label" for="oidc_issuer">{tProvider URL (issuer)}:</label>
 				<div class="col-sm-6">
 					<input type="text" class="form-control" id="oidc_issuer" value="{oidc_issuer|s}"/>

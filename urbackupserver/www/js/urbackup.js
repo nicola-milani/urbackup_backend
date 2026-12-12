@@ -341,23 +341,52 @@ function try_anonymous_login(data)
 				g.data_f=ndata;
 			}
 			
+			var oidc_default = g.oidc_enabled && !!data.oidc_default;
 			if(g.oidc_enabled && I('oidc_row'))
 			{
 				I('oidc_row').style.display="";
+				if(oidc_default)
+				{
+					I('local_login').style.display="none";
+					I('other_login_row').style.display="";
+				}
+				else
+				{
+					I('oidc_or').style.display="";
+				}
 			}
 			
 			if(data.admin_only && !data.ldap_enabled)
 			{
 				I('username_row').style.display="none";
 				I('username').value = data.admin_only;
-				I("password").focus();
+			}
+			
+			if(g.oidc_enabled && I('oidc_login'))
+			{
+				I('oidc_login').focus();
 			}
 			else
 			{
-				I('username').focus();
+				focusLocalLogin();
 			}
 		}
 	}
+}
+
+function focusLocalLogin()
+{
+	if(I('username_row').style.display=="none")
+		I('password').focus();
+	else
+		I('username').focus();
+}
+function showLocalLogin()
+{
+	I('local_login').style.display="";
+	I('other_login_row').style.display="none";
+	focusLocalLogin();
+	return false;
 }
 
 function file_access(params)
@@ -3964,6 +3993,7 @@ function show_settings2(data)
 		else if(data.sa=="oidc")
 		{
 			data.settings.oidc_login_enabled = getCheckboxValue(data.settings.oidc_login_enabled);
+			data.settings.oidc_login_default = getCheckboxValue(data.settings.oidc_login_default);
 			
 			ndata+=dustRender("settings_oidc", data.settings);
 			
@@ -4470,6 +4500,7 @@ g.general_settings_list=[
 ];
 g.oidc_settings_list=[
 "oidc_login_enabled",
+"oidc_login_default",
 "oidc_issuer",
 "oidc_client_id",
 "oidc_client_secret",
