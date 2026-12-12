@@ -282,6 +282,7 @@ void getOIDCSettings(JSON::Object &obj, ServerSettings &settings)
 #define SET_SETTING(x) obj.set("oidc_" #x, oidc_settings.x);
 
 	SET_SETTING(login_enabled);
+	SET_SETTING(login_default);
 	SET_SETTING(issuer);
 	SET_SETTING(client_id);
 	obj.set("oidc_client_secret", oidc_settings.client_secret.empty() ? std::string() : std::string("****"));

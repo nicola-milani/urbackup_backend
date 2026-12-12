@@ -185,12 +185,13 @@ struct SLDAPSettings
 struct SOIDCSettings
 {
 	SOIDCSettings()
-		: login_enabled(false), allow_insecure_http(false)
+		: login_enabled(false), login_default(false), allow_insecure_http(false)
 	{
 
 	}
 
 	bool login_enabled;
+	bool login_default;
 	std::string issuer;
 	std::string client_id;
 	std::string client_secret;

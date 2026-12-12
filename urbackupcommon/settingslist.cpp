@@ -284,6 +284,7 @@ std::vector<std::string> getOIDCSettingsList(void)
 {
 	std::vector<std::string> ret;
 	ret.push_back("oidc_login_enabled");
+	ret.push_back("oidc_login_default");
 	ret.push_back("oidc_issuer");
 	ret.push_back("oidc_client_id");
 	ret.push_back("oidc_client_secret");
