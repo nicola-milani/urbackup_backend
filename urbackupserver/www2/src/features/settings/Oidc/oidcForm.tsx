@@ -40,7 +40,7 @@ const baseOidcFields: BaseField<OidcSettingsKey>[] = [
   {
     name: "oidc_client_secret",
     type: "password",
-    hint: "Shown as **** if a secret is set. Leave it unchanged to keep it.",
+    hint: "Shown as **** if a secret is set. Leave it unchanged to keep it. Sent to the token endpoint in the request body (client_secret_post, the only supported client authentication method).",
     inputProps: { autoComplete: "new-password", "data-field-width": "max" },
   },
   {

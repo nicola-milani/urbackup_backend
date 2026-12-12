@@ -41,10 +41,12 @@
 
 #include "action_header.h"
 #include "login.h"
+#include "oidc.h"
 #include "../server_settings.h"
 #include "../../urlplugin/IUrlFactory.h"
 #include "../../cryptoplugin/ICryptoFactory.h"
 #include "../../urbackupcommon/glob.h"
+#include "../../Interface/Mutex.h"
 #include <json/json.h>
 #include <ctime>
 
@@ -55,13 +57,19 @@ namespace
 {
 	const size_t oidc_random_bytes = 32;
 	const char* oidc_http_timeout_s = "30";
+	//Provider configurations are cached for this long (oidc_start is unauthenticated)
+	const int64 oidc_discovery_cache_ms = 10 * 60 * 1000;
+	//A login has to be finished at the provider within this time
+	const int64 oidc_transit_max_age_s = 10 * 60;
 
-	struct SOIDCProvider
+	struct SOIDCCachedProvider
 	{
-		std::string authorization_endpoint;
-		std::string token_endpoint;
-		std::string userinfo_endpoint;
+		SOIDCProvider provider;
+		int64 time_ms;
 	};
+
+	IMutex* discovery_cache_mutex = NULL;
+	std::map<std::string, SOIDCCachedProvider> discovery_cache;
 
 	std::string base64url(const std::string& data)
 	{
@@ -192,7 +200,7 @@ namespace
 		return ok && root.isObject();
 	}
 
-	bool requestJson(const std::string& url, str_map& params, Json::Value& root, const std::string& what)
+	bool requestJson(const std::string& url, str_map& params, Json::Value& root, const std::string& what, std::string* err = NULL)
 	{
 		params["timeout"] = oidc_http_timeout_s;
 		params["connecttimeout"] = oidc_http_timeout_s;
@@ -205,12 +213,21 @@ namespace
 		if (!url_fak->requestUrl(url, params, body, http_code, &errmsg))
 		{
 			Server->Log("OpenID Connect: " + what + " request failed (HTTP " + convert(static_cast<int64>(http_code)) + "): " + errmsg, LL_ERROR);
+			if (err != NULL)
+			{
+				*err = "The " + what + " request failed (HTTP " + convert(static_cast<int64>(http_code)) + ")"
+					+ (errmsg.empty() ? std::string() : ": " + errmsg);
+			}
 			return false;
 		}
 
 		if (!parseJsonObject(body, root))
 		{
 			Server->Log("OpenID Connect: " + what + " response is not a JSON object", LL_ERROR);
+			if (err != NULL)
+			{
+				*err = "The " + what + " response is not a JSON object";
+			}
 			return false;
 		}
 
@@ -226,25 +243,19 @@ namespace
 		return obj[key].asString();
 	}
 
-	bool discoverProvider(const SOIDCSettings& settings, SOIDCProvider& provider)
+	bool discoverUncached(const SOIDCSettings& settings, const std::string& issuer, SOIDCProvider& provider, std::string& err)
 	{
-		std::string issuer = normalizeIssuer(settings.issuer);
-		if (issuer.empty() || !isAllowedUrl(issuer, settings))
-		{
-			Server->Log("OpenID Connect: issuer is not a https:// URL (http:// only with oidc_allow_insecure_http)", LL_ERROR);
-			return false;
-		}
-
 		str_map params;
 		Json::Value config;
-		if (!requestJson(issuer + "/.well-known/openid-configuration", params, config, "discovery"))
+		if (!requestJson(issuer + "/.well-known/openid-configuration", params, config, "discovery", &err))
 		{
 			return false;
 		}
 
 		if (normalizeIssuer(jsonString(config, "issuer")) != issuer)
 		{
-			Server->Log("OpenID Connect: issuer in the provider configuration does not match the configured issuer", LL_ERROR);
+			err = "The issuer in the provider configuration does not match the configured issuer";
+			Server->Log("OpenID Connect: " + err, LL_ERROR);
 			return false;
 		}
 
@@ -255,7 +266,8 @@ namespace
 		if (!isAllowedUrl(provider.authorization_endpoint, settings)
 			|| !isAllowedUrl(provider.token_endpoint, settings))
 		{
-			Server->Log("OpenID Connect: provider configuration has no valid authorization or token endpoint", LL_ERROR);
+			err = "The provider configuration has no valid authorization or token endpoint (https:// URLs required)";
+			Server->Log("OpenID Connect: " + err, LL_ERROR);
 			return false;
 		}
 
@@ -369,6 +381,23 @@ namespace
 		}
 
 		return std::string();
+	}
+
+	//At least one domain=right pair, parsed like Helper::parseRightsString
+	//(e.g. the mapping "admins==>all" gives "all", which are no rights at all)
+	bool rightsValid(const std::string& rights)
+	{
+		std::vector<std::string> toks;
+		Tokenize(rights, toks, ",");
+		for (size_t i = 0; i < toks.size(); ++i)
+		{
+			if (!trim(getuntil("=", toks[i])).empty()
+				&& !trim(getafter("=", toks[i])).empty())
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	std::string autoClients(IDatabase* db, const std::string& username)
@@ -506,6 +535,7 @@ namespace
 		std::string stored_state;
 		std::string nonce;
 		std::string verifier;
+		int64 created = 0;
 		bool has_transit = false;
 		if (!transit_ses.empty())
 		{
@@ -520,11 +550,13 @@ namespace
 				stored_state = transit->mStr["oidc_state"];
 				nonce = transit->mStr["oidc_nonce"];
 				verifier = transit->mStr["oidc_verifier"];
+				created = watoi64(transit->mStr["oidc_created"]);
 				result.ui = transit->mStr["oidc_ui"] == "www2" ? "www2" : "classic";
 				transit->mStr.erase("oidc_state");
 				transit->mStr.erase("oidc_nonce");
 				transit->mStr.erase("oidc_verifier");
 				transit->mStr.erase("oidc_ui");
+				transit->mStr.erase("oidc_created");
 			}
 			helper.releaseAll();
 			ses_post.erase("ses");
@@ -534,8 +566,10 @@ namespace
 			}
 		}
 
+		int64 now = Server->getTimeSeconds();
 		if (!has_transit || stored_state.empty()
-			|| !constantTimeEquals(stored_state, state_rand))
+			|| !constantTimeEquals(stored_state, state_rand)
+			|| created <= 0 || now < created || now - created > oidc_transit_max_age_s)
 		{
 			result.error = "The login request is not valid or has expired. Please try again.";
 			return;
@@ -580,7 +614,8 @@ namespace
 		}
 
 		SOIDCProvider provider;
-		if (!discoverProvider(settings, provider))
+		std::string discover_err;
+		if (!oidcDiscover(settings, provider, discover_err, true))
 		{
 			result.error = "The OpenID Connect provider is not reachable or not valid";
 			return;
@@ -680,6 +715,14 @@ namespace
 			return;
 		}
 
+		if (!rightsValid(rights))
+		{
+			Server->Log("OpenID Connect: the group to rights mapping gives the rights \"" + logSafe(rights) + "\", which are not valid (expected domain=right pairs, e.g. all=all)", LL_ERROR);
+			result.rate_limit = false;
+			result.error = "The rights of the user's group are not valid. Please check the group to rights mapping.";
+			return;
+		}
+
 		if (rights.find("{AUTOCLIENTS}") != std::string::npos)
 		{
 			rights = greplace("{AUTOCLIENTS}", autoClients(helper.getDatabase(), username), rights);
@@ -706,6 +749,79 @@ namespace
 	}
 }
 
+void oidc_init_mutex()
+{
+	discovery_cache_mutex = Server->createMutex();
+}
+
+bool oidcDiscover(const SOIDCSettings& settings, SOIDCProvider& provider, std::string& err, bool use_cache)
+{
+	if (url_fak == NULL)
+	{
+		err = "URL module not loaded";
+		return false;
+	}
+
+	std::string issuer = normalizeIssuer(settings.issuer);
+	if (issuer.empty())
+	{
+		err = "No issuer set";
+		return false;
+	}
+
+	if (!isAllowedUrl(issuer, settings))
+	{
+		err = "The issuer has to be a https:// URL (http:// only with oidc_allow_insecure_http)";
+		Server->Log("OpenID Connect: " + err, LL_ERROR);
+		return false;
+	}
+
+	//The checks of the endpoints depend on allow_insecure_http
+	std::string cache_key = issuer + (settings.allow_insecure_http ? " insecure" : "");
+
+	if (use_cache && discovery_cache_mutex != NULL)
+	{
+		IScopedLock lock(discovery_cache_mutex);
+		int64 now = Server->getTimeMS();
+		for (std::map<std::string, SOIDCCachedProvider>::iterator it = discovery_cache.begin();
+			it != discovery_cache.end();)
+		{
+			if (now - it->second.time_ms > oidc_discovery_cache_ms
+				|| now < it->second.time_ms)
+			{
+				discovery_cache.erase(it++);
+			}
+			else
+			{
+				++it;
+			}
+		}
+
+		std::map<std::string, SOIDCCachedProvider>::iterator it = discovery_cache.find(cache_key);
+		if (it != discovery_cache.end())
+		{
+			provider = it->second.provider;
+			return true;
+		}
+	}
+
+	if (!discoverUncached(settings, issuer, provider, err))
+	{
+		return false;
+	}
+
+	if (use_cache && discovery_cache_mutex != NULL)
+	{
+		IScopedLock lock(discovery_cache_mutex);
+		SOIDCCachedProvider cached;
+		cached.provider = provider;
+		cached.time_ms = Server->getTimeMS();
+		discovery_cache[cache_key] = cached;
+	}
+
+	return true;
+}
+
 ACTION_IMPL(oidc_start)
 {
 	//Never use a session given by the client
@@ -717,15 +833,20 @@ ACTION_IMPL(oidc_start)
 	SOIDCSettings settings = server_settings.getOIDCSettings();
 
 	SOIDCProvider provider;
+	std::string discover_err;
 	if (!settings.login_enabled)
 	{
 		ret.set("error", "OpenID Connect login is not enabled");
+	}
+	else if (Helper::rateLimited(helper.remoteAddr()))
+	{
+		ret.set("error", "Too many failed logins. Please try again later.");
 	}
 	else if (url_fak == NULL || crypto_fak == NULL)
 	{
 		ret.set("error", "URL or crypto module not loaded");
 	}
-	else if (!discoverProvider(settings, provider))
+	else if (!oidcDiscover(settings, provider, discover_err, true))
 	{
 		ret.set("error", "The OpenID Connect provider is not reachable or not valid");
 	}
@@ -750,6 +871,7 @@ ACTION_IMPL(oidc_start)
 			session->mStr["oidc_nonce"] = nonce;
 			session->mStr["oidc_verifier"] = verifier;
 			session->mStr["oidc_ui"] = POST["ui"] == "www2" ? "www2" : "classic";
+			session->mStr["oidc_created"] = convert(Server->getTimeSeconds());
 
 			std::string url = provider.authorization_endpoint;
 			url += url.find('?') == std::string::npos ? "?" : "&";

@@ -566,6 +566,9 @@
     <ClInclude Include="serverinterface\login.h">
       <Filter>serverinterface</Filter>
     </ClInclude>
+    <ClInclude Include="serverinterface\oidc.h">
+      <Filter>serverinterface</Filter>
+    </ClInclude>
     <ClInclude Include="apps\export_auth_log.h">
       <Filter>apps</Filter>
     </ClInclude>

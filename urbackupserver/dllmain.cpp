@@ -59,6 +59,7 @@ extern IServer* Server;
 #include "actions.h"
 #include "serverinterface/actions.h"
 #include "serverinterface/helper.h"
+#include "serverinterface/oidc.h"
 SStartupStatus startup_status;
 #include "server.h"
 #include "ImageMount.h"
@@ -661,6 +662,7 @@ DLLEXPORT void LoadActions(IServer* pServer)
 	init_log_report();
 	ServerChannelThread::init_mutex();
 	Helper::init_mutex();
+	oidc_init_mutex();
 
 	open_settings_database();
 	

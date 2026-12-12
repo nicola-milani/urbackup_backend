@@ -29,6 +29,7 @@
 #include "../server_archive.h"
 #include "../dao/ServerBackupDao.h"
 #include "../server.h"
+#include "oidc.h"
 #include <algorithm>
 
 extern IUrlFactory *url_fak;
@@ -293,47 +294,16 @@ void getOIDCSettings(JSON::Object &obj, ServerSettings &settings)
 #undef SET_SETTING
 }
 
-std::string checkOIDCProvider(std::string issuer, bool allow_insecure_http)
+std::string checkOIDCProvider(const std::string& issuer, SOIDCSettings settings)
 {
-	if(url_fak==NULL)
+	//Same checks as the login (timeout, no redirects, issuer match, https://
+	//endpoints), with the issuer of the request; the cache is not used
+	settings.issuer = issuer;
+	SOIDCProvider provider;
+	std::string err;
+	if(!oidcDiscover(settings, provider, err, false))
 	{
-		return "URL module not loaded";
-	}
-
-	issuer = trim(issuer);
-	while(!issuer.empty() && issuer[issuer.size()-1]=='/')
-	{
-		issuer.erase(issuer.size()-1);
-	}
-
-	if(issuer.empty())
-	{
-		return "No issuer set";
-	}
-
-	if(!next(issuer, 0, "https://"))
-	{
-		if(!next(issuer, 0, "http://"))
-		{
-			return "The issuer has to be a https:// URL";
-		}
-		if(!allow_insecure_http)
-		{
-			return "The issuer has to be a https:// URL (http:// only with oidc_allow_insecure_http)";
-		}
-	}
-
-	std::string errmsg;
-	std::string config = url_fak->downloadString(issuer + "/.well-known/openid-configuration", std::string(), &errmsg);
-	if(!errmsg.empty())
-	{
-		return errmsg;
-	}
-
-	if(config.find("\"issuer\"")==std::string::npos
-		|| config.find("\"authorization_endpoint\"")==std::string::npos)
-	{
-		return "The OpenID configuration of the issuer is not valid";
+		return err;
 	}
 
 	return "ok";
@@ -1394,7 +1364,7 @@ ACTION_IMPL(settings)
 		{
 			ServerSettings serv_settings(db);
 			ret.set("oidc_check", checkOIDCProvider(UnescapeSQLString(POST["oidc_issuer"]),
-				serv_settings.getOIDCSettings().allow_insecure_http));
+				serv_settings.getOIDCSettings()));
 		}
 	}
 	else
