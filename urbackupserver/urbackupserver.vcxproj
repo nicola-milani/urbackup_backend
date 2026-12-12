@@ -379,6 +379,7 @@
     <ClCompile Include="serverinterface\status.cpp" />
     <ClCompile Include="serverinterface\status_check.cpp" />
     <ClCompile Include="serverinterface\logout.cpp" />
+    <ClCompile Include="serverinterface\oidc.cpp" />
     <ClCompile Include="serverinterface\usage.cpp" />
     <ClCompile Include="serverinterface\usagegraph.cpp" />
     <ClCompile Include="serverinterface\users.cpp" />

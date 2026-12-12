@@ -18,7 +18,7 @@ cmake --build --preset server
 Alternatively, the `*-system` presets (or `-DURBACKUP_USE_SYSTEM_LIBS=ON`) use the system libraries,
 dynamically linked. vcpkg (`VCPKG_ROOT`) is still needed for the libraries distributions do not package
 (miniz). On Debian/Ubuntu install `cmake ninja-build pkg-config libcrypto++-dev libcurl4-openssl-dev
-libzstd-dev zlib1g-dev liblua5.4-dev libtclap-dev libutfcpp-dev` (plus `libjsoncpp-dev libssl-dev`
+libzstd-dev zlib1g-dev liblua5.4-dev libtclap-dev libutfcpp-dev libjsoncpp-dev` (plus `libssl-dev`
 for the client):
 
 ```bash

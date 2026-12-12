@@ -57,6 +57,8 @@ int export_auth_log()
 			out << "webinterface"; break;
 		case LoginMethod_RestoreCD:
 			out << "restorecd"; break;
+		case LoginMethod_OIDC:
+			out << "oidc"; break;
 		}
 
 		out << "\r\n";
