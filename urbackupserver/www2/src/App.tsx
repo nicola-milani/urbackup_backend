@@ -193,6 +193,13 @@ export const router = createHashRouter([
             },
           },
           {
+            path: "oidc",
+            lazy: async () => {
+              const { Oidc } = await import("./features/settings/Oidc/Oidc");
+              return { Component: Oidc };
+            },
+          },
+          {
             path: "users",
             lazy: async () => {
               const { SettingsUsers } = await import(

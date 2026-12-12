@@ -18,6 +18,7 @@ import {
   MailRegular,
   PeopleTeamRegular,
   PersonRegular,
+  ShieldKeyholeRegular,
   ServerRegular,
   WrenchRegular,
 } from "@fluentui/react-icons";
@@ -135,6 +136,11 @@ const SETTINGS_TABS: TabItem[] = [
     value: "ldap-ad",
     title: "LDAP/AD",
     icon: <PeopleTeamRegular />,
+  },
+  {
+    value: "oidc",
+    title: "OpenID Connect",
+    icon: <ShieldKeyholeRegular />,
   },
   {
     value: "users",

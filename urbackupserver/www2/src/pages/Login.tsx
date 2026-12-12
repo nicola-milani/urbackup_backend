@@ -4,6 +4,7 @@ import { Field, MessageBar, MessageBarBody } from "@fluentui/react-components";
 import { Button, Input, Spinner } from "@fluentui/react-components";
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query";
@@ -44,10 +45,12 @@ export const useUser = () => {
         const session = getSessionFromLocalStorage();
 
         if (session) {
-          // Check if session is valid by making a request.
+          // Check if session is valid by making a request that every user
+          // may make (a request needing settings rights is refused for e.g.
+          // users that only see the status, which are not logged out then).
           // This will throw SessionNotFoundError if you need to login as a user.
           // Anon login will not work if a user exists.
-          await urbackupServer.getUserList();
+          await urbackupServer.checkSession();
 
           return {
             session,
@@ -131,6 +134,37 @@ const Login = () => {
   const { state: locationState } = useLocation();
 
   const { user, login } = useUser();
+
+  // "user" is null while a user has to log in, so ask the server whether
+  // OpenID Connect login is offered
+  const { data: oidcEnabled } = useQuery({
+    queryKey: ["oidc-enabled"],
+    queryFn: async () => {
+      const anon = await urbackupServer.anonymousLogin();
+      return !!anon.oidc_enabled;
+    },
+    enabled: !user,
+    retry: false,
+    staleTime: 0,
+  });
+  const [oidcStarting, setOidcStarting] = useState(false);
+
+  const handleOidcLogin = async () => {
+    resetFormValidationMessages();
+    setOidcStarting(true);
+    try {
+      // Stores the state in sessionStorage, then the provider takes over
+      // in this tab and the server callback returns the session
+      window.location.href = await urbackupServer.oidcStart("www2");
+    } catch (error) {
+      setOidcStarting(false);
+      setLoginValidationMessage(
+        `OpenID Connect login could not be started: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  };
 
   const resetFormValidationMessages = () => {
     setUsernameValidationMessage("");
@@ -251,6 +285,16 @@ const Login = () => {
             </Button>
           )}
         </div>
+        {oidcEnabled && (
+          <Button
+            type="button"
+            id="oidc-login"
+            disabled={oidcStarting}
+            onClick={() => void handleOidcLogin()}
+          >
+            <Trans>Log in with OpenID Connect</Trans>
+          </Button>
+        )}
       </form>
       <div>
         <SwitchToClassic />

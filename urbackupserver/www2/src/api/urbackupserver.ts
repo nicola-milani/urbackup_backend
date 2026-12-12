@@ -18,6 +18,7 @@ export interface LoginResult {
   processed_file_entries: number | undefined;
   percent_finished: number | undefined;
   ldap_enabled: boolean | undefined;
+  oidc_enabled: boolean | undefined;
   success: boolean | undefined;
   session: string | undefined;
   admin_only: string | undefined;
@@ -591,6 +592,28 @@ export interface LdapTestResult {
   ldap_rights?: string; // Rights the test user gets
 }
 
+export interface OidcSettingsVals {
+  oidc_login_enabled: boolean; // If true OpenID Connect login is enabled
+  oidc_issuer: string; // Issuer URL of the OpenID Connect provider
+  oidc_client_id: string; // Client ID registered at the provider
+  oidc_client_secret: string; // Client secret, "****" if set and unchanged
+  oidc_redirect_uri: string; // Redirect URI registered at the provider
+  oidc_scopes: string; // Requested scopes
+  oidc_username_claim: string; // Claim used as the UrBackup user name
+  oidc_groups_claim: string; // Claim containing the groups of the user
+  oidc_group_rights_map: string; // Map of groups to rights
+}
+
+export interface OidcSettings {
+  sa: "oidc"; // Request settings sub-action
+  settings: OidcSettingsVals; // Settings
+}
+
+export interface OidcCheckResult {
+  oidc_check?: string; // "ok" or the error message of the check
+  error?: number; // Set if the user may not change the OIDC settings
+}
+
 export interface UserRight {
   domain: string; // Domain of the user right
   right: string; // Right of the user. E.g. "all" or a list of client ids separated by commas
@@ -686,6 +709,18 @@ class UrBackupServer {
       this.session = resp.session;
     }
 
+    return resp;
+  };
+
+  // Check if the current session belongs to a logged in user (or is the
+  // anonymous session if no login is needed). Works for every user, unlike
+  // requests that need specific rights.
+  // Throws SessionNotFoundError if a login is needed.
+  checkSession = async () => {
+    const resp = (await this.fetchData({}, "login")) as LoginResult;
+    if (!resp.success || (resp.session && resp.session !== this.session)) {
+      throw new SessionNotFoundError();
+    }
     return resp;
   };
 
@@ -1167,6 +1202,44 @@ class UrBackupServer {
     }
     const resp = await this.fetchData(params, "settings");
     return resp as LdapTestResult;
+  }
+
+  // Get OpenID Connect settings. The client secret is "****" if one is set
+  getOidcSettings = async () => {
+    const resp = await this.fetchData({ sa: "oidc" }, "settings");
+    return resp as OidcSettings;
+  }
+
+  // Save OpenID Connect settings. A client secret of "****" keeps the saved one
+  saveOidcSettings = async (settings: OidcSettingsVals) => {
+    const params: Record<string, string> = { "sa": "oidc_save" };
+    for (const [key, value] of Object.entries(settings)) {
+      params[key] = value.toString();
+    }
+    const resp = await this.fetchData(params, "settings");
+    return resp as OidcSettings;
+  }
+
+  // Check the issuer without saving anything
+  checkOidcProvider = async (issuer: string) => {
+    const resp = await this.fetchData({ sa: "oidc_check", oidc_issuer: issuer }, "settings");
+    return resp as OidcCheckResult;
+  }
+
+  // Start an OpenID Connect login. Returns the provider URL to navigate to
+  // and stores the state in sessionStorage to bind the login to this browser.
+  // Throws if no URL could be obtained or the state could not be stored.
+  oidcStart = async (ui: "www2" = "www2") => {
+    const resp = await this.fetchData({ ui }, "oidc_start");
+    const url = typeof resp.url === "string" ? resp.url : "";
+    const state = typeof resp.state === "string" ? resp.state : "";
+    if (!/^https?:\/\//i.test(url) || !state) {
+      throw new Error(
+        typeof resp.error === "string" ? resp.error : "No login URL received",
+      );
+    }
+    sessionStorage.setItem("urbackup_oidc_state", state);
+    return url;
   }
 
   getUserList = async () => {
