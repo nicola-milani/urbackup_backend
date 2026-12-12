@@ -6,7 +6,7 @@ FROM debian:${DEBIAN} AS build
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential cmake ninja-build pkg-config debhelper fakeroot \
       libfuse-dev libcurl4-openssl-dev zlib1g-dev libcrypto++-dev libzstd-dev liblua5.4-dev \
-      libtclap-dev libutfcpp-dev libssl-dev \
+      libtclap-dev libutfcpp-dev libssl-dev libjsoncpp-dev \
       wget curl ca-certificates zip unzip tar perl python3 git nodejs npm
 # vcpkg (solo per miniz) e pnpm per la www2
 ENV VCPKG_ROOT=/opt/vcpkg VCPKG_FORCE_SYSTEM_BINARIES=1 VCPKG_DISABLE_METRICS=1
