@@ -1,0 +1,64 @@
+﻿<br/>
+<div class="panel panel-default">
+	<div class="panel-body">
+		<form class="form-horizontal" role="form" onsubmit="return false">
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_login_enabled">{tEnable logins via OpenID Connect}:</label>
+				<div class="col-sm-6">
+					<label><input type="checkbox" id="oidc_login_enabled" value="false" {oidc_login_enabled}/></label>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_issuer">{tProvider URL (issuer)}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_issuer" value="{oidc_issuer|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_client_id">{tClient ID}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_client_id" value="{oidc_client_id|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_client_secret">{tClient secret}:</label>
+				<div class="col-sm-6">
+					<input type="password" class="form-control" id="oidc_client_secret" value="{oidc_client_secret|s}" autocomplete="new-password"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_redirect_uri">{tRedirect URI}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_redirect_uri" value="{oidc_redirect_uri|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_scopes">{tScopes}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_scopes" value="{oidc_scopes|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_username_claim">{tUsername claim}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_username_claim" value="{oidc_username_claim|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_groups_claim">{tGroups claim}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_groups_claim" value="{oidc_groups_claim|s}"/>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="col-sm-3 control-label" for="oidc_group_rights_map">{tGroup rights map}:</label>
+				<div class="col-sm-6">
+					<input type="text" class="form-control" id="oidc_group_rights_map" value="{oidc_group_rights_map|s}"/>
+				</div>
+			</div>
+			<input type="button" class="btn btn-default" value="{tSave}" onClick="saveOidcSettings()" />
+			<input type="button" class="btn btn-default" value="{tCheck provider}" onClick="checkOidcProvider()" />
+			<div id="oidc_check_result"></div>
+		</form>
+	</div>
+</div>
