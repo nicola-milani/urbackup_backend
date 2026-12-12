@@ -22,6 +22,8 @@ export interface LoginResult {
   success: boolean | undefined;
   session: string | undefined;
   admin_only: string | undefined;
+  // Logged in user, also for a session checked again after a reload
+  username: string | undefined;
   api_version: number;
   lang: string | undefined;
   error: number | undefined;
