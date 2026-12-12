@@ -292,7 +292,7 @@ const Login = () => {
             disabled={oidcStarting}
             onClick={() => void handleOidcLogin()}
           >
-            <Trans>Log in with OpenID Connect</Trans>
+            Log in with OpenID Connect
           </Button>
         )}
       </form>
