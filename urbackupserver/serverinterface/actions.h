@@ -25,4 +25,6 @@ namespace Actions
 	ACTION(status_check);
 	ACTION(restore_image);
 	ACTION(logout);
+	ACTION(oidc_start);
+	ACTION(oidc_callback);
 }

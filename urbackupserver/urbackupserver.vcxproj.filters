@@ -372,6 +372,9 @@
     <ClCompile Include="serverinterface\logout.cpp">
       <Filter>serverinterface</Filter>
     </ClCompile>
+    <ClCompile Include="serverinterface\oidc.cpp">
+      <Filter>serverinterface</Filter>
+    </ClCompile>
     <ClCompile Include="serverinterface\status_check.cpp">
       <Filter>serverinterface</Filter>
     </ClCompile>

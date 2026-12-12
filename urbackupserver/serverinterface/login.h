@@ -5,7 +5,8 @@
 enum LoginMethod
 {
 	LoginMethod_Webinterface = 0,
-	LoginMethod_RestoreCD = 1
+	LoginMethod_RestoreCD = 1,
+	LoginMethod_OIDC = 2
 };
 
 std::string loginMethodToString(LoginMethod lm);

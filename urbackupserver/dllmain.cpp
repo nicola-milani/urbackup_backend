@@ -887,6 +887,8 @@ DLLEXPORT void LoadActions(IServer* pServer)
 	ADD_ACTION(status_check);
 	ADD_ACTION(restore_image);
 	ADD_ACTION(logout);
+	ADD_ACTION(oidc_start);
+	ADD_ACTION(oidc_callback);
 
 	if(Server->getServerParameter("allow_shutdown")=="true")
 	{

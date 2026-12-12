@@ -16,6 +16,17 @@ endif()
 
 find_package(Lua 5.3 REQUIRED)
 
+# jsoncpp: OpenID Connect login (parsing of the provider answers)
+if(NOT DEFINED URBACKUP_JSONCPP)
+	if(URBACKUP_USE_SYSTEM_LIBS)
+		pkg_check_modules(JSONCPP REQUIRED IMPORTED_TARGET jsoncpp)
+		set(URBACKUP_JSONCPP PkgConfig::JSONCPP)
+	else()
+		find_package(jsoncpp CONFIG REQUIRED)
+		set(URBACKUP_JSONCPP JsonCpp::JsonCpp)
+	endif()
+endif()
+
 if(NOT URBACKUP_EMBEDDED_LMDB)
 	find_package(unofficial-lmdb CONFIG QUIET)
 	if(TARGET unofficial::lmdb::lmdb)
@@ -74,7 +85,7 @@ add_executable(urbackupsrv
 	urbackupserver/serverinterface/restore_prepare_wait.cpp urbackupserver/copy_storage.cpp
 	urbackupserver/ImageMount.cpp urbackupserver/DataplanDb.cpp urbackupserver/PhashLoad.cpp
 	urbackupserver/serverinterface/scripts.cpp urbackupserver/Alerts.cpp urbackupserver/Mailer.cpp
-	urbackupserver/LogReport.cpp urbackupserver/serverinterface/status_check.cpp urbackupserver/serverinterface/logout.cpp urbackupserver/apps/blockalign.cpp
+	urbackupserver/LogReport.cpp urbackupserver/serverinterface/status_check.cpp urbackupserver/serverinterface/logout.cpp urbackupserver/serverinterface/oidc.cpp urbackupserver/apps/blockalign.cpp
 	urbackupserver/serverinterface/restore_image.cpp urbackupserver/WebSocketConnector.cpp
 	luaplugin/dllmain.cpp luaplugin/LuaInterpreter.cpp luaplugin/pluginmgr.cpp)
 
@@ -102,7 +113,7 @@ else()
 endif()
 
 target_include_directories(urbackupsrv PRIVATE ${LUA_INCLUDE_DIR})
-target_link_libraries(urbackupsrv PRIVATE ${LUA_LIBRARIES})
+target_link_libraries(urbackupsrv PRIVATE ${LUA_LIBRARIES} ${URBACKUP_JSONCPP})
 
 if(NOT URBACKUP_EMBEDDED_LMDB)
 	target_compile_definitions(urbackupsrv PRIVATE $<$<COMPILE_LANGUAGE:CXX>:NO_EMBEDDED_LMDB>)

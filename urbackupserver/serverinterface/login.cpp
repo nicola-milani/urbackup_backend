@@ -48,6 +48,7 @@ std::string loginMethodToString(LoginMethod lm)
 	{
 	case LoginMethod_RestoreCD: return "restore CD";
 	case LoginMethod_Webinterface: return "web interface";
+	case LoginMethod_OIDC: return "OpenID Connect";
 	}
 	return std::string();
 }
