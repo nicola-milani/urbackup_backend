@@ -4699,7 +4699,7 @@ function checkOidcProvider2(data)
 	}
 	else
 	{
-		res={ok: false, msg: trans("oidc_check_failed")+" "+data.oidc_check};
+		res={ok: false, msg: trans("oidc_check_failed")+" "+unescapeHTML(data.oidc_check+"")};
 	}
 	
 	el.innerHTML="";
@@ -4718,15 +4718,18 @@ function oidcLogin()
 }
 function oidcLogin2(data)
 {
-	if(!data.url || !data.state)
+	//getJSON escapes all strings for HTML
+	var url=data.url ? unescapeHTML(data.url) : "";
+	var state=data.state ? unescapeHTML(data.state) : "";
+	if(!/^https?:\/\//i.test(url) || !state)
 	{
 		stopLoading();
-		alert(trans("oidc_start_failed")+(data.error ? " "+data.error : ""));
+		alert(trans("oidc_start_failed")+(data.error ? " "+unescapeHTML(data.error+"") : ""));
 		return;
 	}
 	try
 	{
-		sessionStorage.setItem("urbackup_oidc_state", data.state);
+		sessionStorage.setItem("urbackup_oidc_state", state);
 	}
 	catch(e)
 	{
@@ -4734,7 +4737,7 @@ function oidcLogin2(data)
 		alert(trans("oidc_start_failed"));
 		return;
 	}
-	location.href=data.url;
+	location.href=url;
 }
 function getInternetSettings()
 {	
