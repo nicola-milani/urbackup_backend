@@ -7,6 +7,7 @@ export type OidcSettingsKey = keyof OidcSettingsVals;
 
 export const OIDC_LABELS: Record<OidcSettingsKey, string> = {
   oidc_login_enabled: "Enable logins via OpenID Connect",
+  oidc_login_default: "Use OpenID Connect as the default login method",
   oidc_issuer: "Issuer URL",
   oidc_client_id: "Client ID",
   oidc_client_secret: "Client secret",
@@ -19,6 +20,7 @@ export const OIDC_LABELS: Record<OidcSettingsKey, string> = {
 
 export const oidcFormSchema = z.object({
   oidc_login_enabled: z.stringbool({ falsy: [""] }),
+  oidc_login_default: z.stringbool({ falsy: [""] }),
   oidc_issuer: z.string(),
   oidc_client_id: z.string(),
   oidc_client_secret: z.string(),
@@ -31,6 +33,7 @@ export const oidcFormSchema = z.object({
 
 const baseOidcFields: BaseField<OidcSettingsKey>[] = [
   { name: "oidc_login_enabled", type: "checkbox" },
+  { name: "oidc_login_default", type: "checkbox" },
   {
     name: "oidc_issuer",
     type: "text",

@@ -15,13 +15,26 @@ msgstr ""
 msgid "Classic interface"
 msgstr ""
 
-#: src/pages/Login.tsx:280
+#: src/pages/Login.tsx:375
+msgid "Hide password"
+msgstr ""
+
+#: src/pages/Login.tsx:304
+#: src/pages/Login.tsx:392
+msgid "Log in"
+msgstr ""
+
+#: src/pages/Login.tsx:270
+msgid "Log in with SSO"
+msgstr ""
+
+#: src/pages/Login.tsx:385
 msgid "Logging in..."
 msgstr ""
 
 #: src/pages/Login.tsx:235
-msgid "Login"
-msgstr ""
+#~ msgid "Login"
+#~ msgstr ""
 
 #: src/pages/Login.tsx:89
 #~ msgid "Login:"
@@ -31,10 +44,34 @@ msgstr ""
 msgid "Logout"
 msgstr ""
 
-#: src/pages/Login.tsx:265
+#: src/pages/Login.tsx:332
+msgid "or with username"
+msgstr ""
+
+#: src/pages/Login.tsx:327
+msgid "Other sign-in options"
+msgstr ""
+
+#: src/pages/Login.tsx:358
 msgid "Password"
 msgstr ""
 
+#: src/pages/Login.tsx:375
+msgid "Show password"
+msgstr ""
+
 #: src/pages/Login.tsx:252
+msgid "Use your credentials."
+msgstr ""
+
+#: src/pages/Login.tsx:255
+msgid "Use your SSO account or your credentials."
+msgstr ""
+
+#: src/pages/Login.tsx:254
+msgid "Use your SSO account."
+msgstr ""
+
+#: src/pages/Login.tsx:345
 msgid "Username"
 msgstr ""

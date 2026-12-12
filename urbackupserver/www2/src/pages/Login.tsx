@@ -1,7 +1,24 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { urbackupServer } from "../App";
-import { Field, MessageBar, MessageBarBody } from "@fluentui/react-components";
-import { Button, Input, Spinner } from "@fluentui/react-components";
+import {
+  Button,
+  Card,
+  Divider,
+  Field,
+  Input,
+  MessageBar,
+  MessageBarBody,
+  Spinner,
+  Text,
+  tokens,
+} from "@fluentui/react-components";
+import {
+  BuildingRegular,
+  ChevronDownRegular,
+  EyeOffRegular,
+  EyeRegular,
+} from "@fluentui/react-icons";
+import logoImage from "../assets/urbackup.png";
 import {
   useMutation,
   useQuery,
@@ -140,16 +157,30 @@ const Login = () => {
 
   // "user" is null while a user has to log in, so ask the server whether
   // OpenID Connect login is offered
-  const { data: oidcEnabled } = useQuery({
+  const { data: oidcInfo } = useQuery({
     queryKey: ["oidc-enabled"],
     queryFn: async () => {
       const anon = await urbackupServer.anonymousLogin();
-      return !!anon.oidc_enabled;
+      return {
+        enabled: !!anon.oidc_enabled,
+        // Server sends it only if OIDC is enabled and set as the default
+        isDefault: !!anon.oidc_enabled && !!anon.oidc_default,
+      };
     },
     enabled: !user,
     retry: false,
     staleTime: 0,
   });
+  const oidcEnabled = !!oidcInfo?.enabled;
+  const oidcDefault = !!oidcInfo?.isDefault;
+  // Stays open after a failed login
+  const [showLocal, setShowLocal] = useState(false);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  useEffect(() => {
+    // Revealed by "Other sign-in options": continue there
+    if (showLocal) usernameRef.current?.focus();
+  }, [showLocal]);
   const [oidcStarting, setOidcStarting] = useState(false);
 
   const handleOidcLogin = async () => {
@@ -224,81 +255,156 @@ const Login = () => {
     return <Navigate to={locationState?.pathname ?? "/"} replace />;
   }
 
+  const localVisible = !oidcDefault || showLocal;
+
+  const subtitle = !oidcEnabled
+    ? t`Use your credentials.`
+    : oidcDefault
+      ? t`Use your SSO account.`
+      : t`Use your SSO account or your credentials.`;
+
+  const ssoButton = (
+    <Button
+      appearance="primary"
+      size="large"
+      type="button"
+      id="oidc-login"
+      icon={<BuildingRegular />}
+      disabled={oidcStarting}
+      onClick={() => void handleOidcLogin()}
+      style={{ width: "100%" }}
+      // Keyboard users start at the SSO button, the first choice
+      autoFocus
+    >
+      <Trans>Log in with SSO</Trans>
+    </Button>
+  );
+
   return (
     <div
       className="flow"
       style={{
         display: "grid",
         placeContent: "center",
+        justifyItems: "center",
         minHeight: "100vh",
         height: "100%",
       }}
     >
-      <div className="flow">
-        <h1>
-          <Trans>Login</Trans>
-        </h1>
+      <Card
+        style={{
+          width: "min(26rem, calc(100vw - 2rem))",
+          padding: tokens.spacingVerticalXXL,
+          gap: tokens.spacingVerticalL,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: tokens.spacingHorizontalS,
+          }}
+        >
+          <img src={logoImage} alt="" style={{ height: "1.5rem" }} />
+          <Text weight="semibold">UrBackup</Text>
+        </div>
+        <div>
+          <Text as="h1" size={800} weight="semibold" block>
+            <Trans>Log in</Trans>
+          </Text>
+          <Text style={{ color: tokens.colorNeutralForeground3 }}>
+            {subtitle}
+          </Text>
+        </div>
         {loginValidationMessage && (
           <MessageBar intent="error">
             <MessageBarBody>{loginValidationMessage}</MessageBarBody>
           </MessageBar>
         )}
-      </div>
-      <form
-        onSubmit={handleSubmit}
-        className="flow"
-        style={{
-          width: "32ch",
-        }}
-      >
-        <div className="flow">
-          <Field
-            label={t`Username`}
-            required
-            validationMessage={usernameValidationMessage}
-          >
-            <Input
-              id="username"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-              }}
-            />
-          </Field>
-          <Field
-            label={t`Password`}
-            required
-            validationMessage={passwordValidationMessage}
-          >
-            <Input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-              }}
-            />
-          </Field>
-        </div>
-        <div className="flow-xl">
-          {isLoading && <Spinner label={t`Logging in...`} />}
-          {!isLoading && (
-            <Button appearance="primary" type="submit">
-              Log in
-            </Button>
-          )}
-        </div>
-        {oidcEnabled && (
+        {oidcEnabled && ssoButton}
+        {oidcDefault && !showLocal && (
           <Button
             type="button"
-            id="oidc-login"
-            disabled={oidcStarting}
-            onClick={() => void handleOidcLogin()}
+            appearance="transparent"
+            icon={<ChevronDownRegular />}
+            iconPosition="after"
+            onClick={() => {
+              setShowLocal(true);
+            }}
+            style={{ alignSelf: "center" }}
           >
-            Log in with SSO
+            <Trans>Other sign-in options</Trans>
           </Button>
         )}
-      </form>
+        {oidcEnabled && localVisible && (
+          <Divider>
+            <Trans>or with username</Trans>
+          </Divider>
+        )}
+        {localVisible && (
+          <form
+            onSubmit={handleSubmit}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: tokens.spacingVerticalM,
+            }}
+          >
+            <Field
+              label={t`Username`}
+              required
+              validationMessage={usernameValidationMessage}
+            >
+              <Input
+                id="username"
+                ref={usernameRef}
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                }}
+              />
+            </Field>
+            <Field
+              label={t`Password`}
+              required
+              validationMessage={passwordValidationMessage}
+            >
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                }}
+                contentAfter={
+                  <Button
+                    type="button"
+                    appearance="transparent"
+                    size="small"
+                    aria-label={
+                      showPassword ? t`Hide password` : t`Show password`
+                    }
+                    icon={showPassword ? <EyeOffRegular /> : <EyeRegular />}
+                    onClick={() => {
+                      setShowPassword(!showPassword);
+                    }}
+                  />
+                }
+              />
+            </Field>
+            {isLoading && <Spinner label={t`Logging in...`} />}
+            {!isLoading && (
+              <Button
+                appearance={oidcEnabled ? "outline" : "primary"}
+                type="submit"
+                style={{ width: "100%" }}
+              >
+                <Trans>Log in</Trans>
+              </Button>
+            )}
+          </form>
+        )}
+      </Card>
       <div>
         <SwitchToClassic />
       </div>

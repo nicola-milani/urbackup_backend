@@ -19,6 +19,7 @@ export interface LoginResult {
   percent_finished: number | undefined;
   ldap_enabled: boolean | undefined;
   oidc_enabled: boolean | undefined;
+  oidc_default: boolean | undefined; // OIDC enabled and preferred on the login page
   success: boolean | undefined;
   session: string | undefined;
   admin_only: string | undefined;
@@ -596,6 +597,7 @@ export interface LdapTestResult {
 
 export interface OidcSettingsVals {
   oidc_login_enabled: boolean; // If true OpenID Connect login is enabled
+  oidc_login_default: boolean; // If true the login page offers only SSO first
   oidc_issuer: string; // Issuer URL of the OpenID Connect provider
   oidc_client_id: string; // Client ID registered at the provider
   oidc_client_secret: string; // Client secret, "****" if set and unchanged
