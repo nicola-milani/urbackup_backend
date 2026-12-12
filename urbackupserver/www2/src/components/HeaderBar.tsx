@@ -12,12 +12,13 @@ import {
 import { PowerRegular } from "@fluentui/react-icons";
 import { useNavigate } from "react-router-dom";
 
-import { useLogout } from "../pages/Login";
+import { useLogout, useUser } from "../pages/Login";
 import styles from "./Layout.module.css";
 
 export const HeaderBar = () => {
   const navigate = useNavigate();
   const logout = useLogout();
+  const { username } = useUser();
 
   const handleLogout = () => {
     logout.mutate(undefined, {
@@ -33,8 +34,11 @@ export const HeaderBar = () => {
       </div>
       <Menu positioning={{ autoSize: true }}>
         <MenuTrigger disableButtonEnhancement>
-          <MenuButton appearance="transparent">
-            <Avatar aria-label="guest" />
+          <MenuButton
+            appearance="transparent"
+            icon={<Avatar name={username} aria-label={username ?? "guest"} />}
+          >
+            {username}
           </MenuButton>
         </MenuTrigger>
         <MenuPopover>

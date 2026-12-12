@@ -50,10 +50,11 @@ export const useUser = () => {
           // users that only see the status, which are not logged out then).
           // This will throw SessionNotFoundError if you need to login as a user.
           // Anon login will not work if a user exists.
-          await urbackupServer.checkSession();
+          const resp = await urbackupServer.checkSession();
 
           return {
             session,
+            username: resp.username,
           };
         }
 
@@ -101,6 +102,8 @@ export const useUser = () => {
   return {
     user: data,
     session: data?.session,
+    // Empty without users (anonymous admin)
+    username: data?.username,
     login,
   };
 };
