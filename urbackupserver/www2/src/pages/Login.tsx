@@ -52,6 +52,14 @@ async function handleLogin(session?: string) {
   }
 }
 
+function toOidcInfo(anon: Partial<LoginResult>) {
+  return {
+    enabled: !!anon.oidc_enabled,
+    // Server sends it only if OIDC is enabled and set as the default
+    isDefault: !!anon.oidc_enabled && !!anon.oidc_default,
+  };
+}
+
 export const useUser = () => {
   const queryClient = useQueryClient();
 
@@ -79,6 +87,8 @@ export const useUser = () => {
         const anonLogin = await urbackupServer.anonymousLogin();
 
         if (!anonLogin.success) {
+          // A login is needed: the reply already tells whether SSO is offered
+          queryClient.setQueryData(["oidc-enabled"], toOidcInfo(anonLogin));
           return null;
         }
         return anonLogin;
@@ -157,16 +167,9 @@ const Login = () => {
 
   // "user" is null while a user has to log in, so ask the server whether
   // OpenID Connect login is offered
-  const { data: oidcInfo } = useQuery({
+  const { data: oidcInfo, isPending: oidcPending } = useQuery({
     queryKey: ["oidc-enabled"],
-    queryFn: async () => {
-      const anon = await urbackupServer.anonymousLogin();
-      return {
-        enabled: !!anon.oidc_enabled,
-        // Server sends it only if OIDC is enabled and set as the default
-        isDefault: !!anon.oidc_enabled && !!anon.oidc_default,
-      };
-    },
+    queryFn: async () => toOidcInfo(await urbackupServer.anonymousLogin()),
     enabled: !user,
     retry: false,
     staleTime: 0,
@@ -257,11 +260,13 @@ const Login = () => {
 
   const localVisible = !oidcDefault || showLocal;
 
-  const subtitle = !oidcEnabled
-    ? t`Use your credentials.`
-    : oidcDefault
-      ? t`Use your SSO account.`
-      : t`Use your SSO account or your credentials.`;
+  const subtitle = oidcPending
+    ? ""
+    : !oidcEnabled
+      ? t`Use your credentials.`
+      : oidcDefault
+        ? t`Use your SSO account.`
+        : t`Use your SSO account or your credentials.`;
 
   const ssoButton = (
     <Button
@@ -321,6 +326,7 @@ const Login = () => {
             <MessageBarBody>{loginValidationMessage}</MessageBarBody>
           </MessageBar>
         )}
+        {oidcPending && <Spinner />}
         {oidcEnabled && ssoButton}
         {oidcDefault && !showLocal && (
           <Button
@@ -341,7 +347,7 @@ const Login = () => {
             <Trans>or with username</Trans>
           </Divider>
         )}
-        {localVisible && (
+        {!oidcPending && localVisible && (
           <form
             onSubmit={handleSubmit}
             style={{

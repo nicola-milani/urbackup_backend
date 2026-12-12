@@ -7,7 +7,7 @@ export type OidcSettingsKey = keyof OidcSettingsVals;
 
 export const OIDC_LABELS: Record<OidcSettingsKey, string> = {
   oidc_login_enabled: "Enable logins via OpenID Connect",
-  oidc_login_default: "Use OpenID Connect as the default login method",
+  oidc_login_default: "Make SSO the default login",
   oidc_issuer: "Issuer URL",
   oidc_client_id: "Client ID",
   oidc_client_secret: "Client secret",
