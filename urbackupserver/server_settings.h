@@ -185,7 +185,7 @@ struct SLDAPSettings
 struct SOIDCSettings
 {
 	SOIDCSettings()
-		: login_enabled(false)
+		: login_enabled(false), allow_insecure_http(false)
 	{
 
 	}
@@ -199,6 +199,7 @@ struct SOIDCSettings
 	std::string username_claim;
 	std::string groups_claim;
 	std::vector<std::pair<std::string, std::string> > group_rights_map;
+	bool allow_insecure_http;
 };
 
 struct STimeSpan

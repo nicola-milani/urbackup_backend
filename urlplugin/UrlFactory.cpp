@@ -313,7 +313,15 @@ bool UrlFactory::requestUrl(const std::string & url, str_map & params, std::stri
 	CURL *curl = curl_easy_init();
 
 	CHECK_SETOPT(curl_easy_setopt(curl, CURLOPT_URL, url.c_str()));
-	CHECK_SETOPT(curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1));
+	if (params.find("follow_location") != params.end()
+		&& (params["follow_location"] == "0" || strlower(params["follow_location"]) == "false"))
+	{
+		CHECK_SETOPT(curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0));
+	}
+	else
+	{
+		CHECK_SETOPT(curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1));
+	}
 	CHECK_SETOPT(curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1));
 
 	if (!params["http_proxy"].empty())

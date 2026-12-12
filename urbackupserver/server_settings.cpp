@@ -1427,6 +1427,7 @@ SOIDCSettings ServerSettings::getOIDCSettings()
 	oidc_settings.username_claim = settings_default->getValue("oidc_username_claim", "preferred_username");
 	oidc_settings.groups_claim = settings_default->getValue("oidc_groups_claim", "groups");
 	oidc_settings.group_rights_map = parseOIDCMap(settings_default->getValue("oidc_group_rights_map", ""));
+	oidc_settings.allow_insecure_http = settings_default->getValue("oidc_allow_insecure_http", "false")=="true";
 
 	return oidc_settings;
 }
