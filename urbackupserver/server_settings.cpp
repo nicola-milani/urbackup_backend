@@ -1418,6 +1418,7 @@ SOIDCSettings ServerSettings::getOIDCSettings()
 	createSettingsReaders(db, clientid, settings_default, settings_client, settings_global, setting_default_id);
 	SOIDCSettings oidc_settings;
 	oidc_settings.login_enabled = settings_default->getValue("oidc_login_enabled", "false")=="true";
+	oidc_settings.login_default = settings_default->getValue("oidc_login_default", "false")=="true";
 
 	oidc_settings.issuer = settings_default->getValue("oidc_issuer", "");
 	oidc_settings.client_id = settings_default->getValue("oidc_client_id", "");
