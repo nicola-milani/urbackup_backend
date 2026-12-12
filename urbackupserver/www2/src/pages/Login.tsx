@@ -288,7 +288,7 @@ const Login = () => {
             disabled={oidcStarting}
             onClick={() => void handleOidcLogin()}
           >
-            Log in with OpenID Connect
+            Log in with SSO
           </Button>
         )}
       </form>
