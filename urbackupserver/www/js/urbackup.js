@@ -331,6 +331,7 @@ function try_anonymous_login(data)
 			{
 				g.ldap_enabled=true;
 			}
+			g.oidc_enabled=!!data.oidc_enabled;
 			
 			var ndata=dustRender("login");
 			if(g.data_f!=ndata)
@@ -338,6 +339,11 @@ function try_anonymous_login(data)
 				$("#data_f").empty();
 				I('data_f').innerHTML=ndata;
 				g.data_f=ndata;
+			}
+			
+			if(g.oidc_enabled && I('oidc_row'))
+			{
+				I('oidc_row').style.display="";
 			}
 			
 			if(data.admin_only && !data.ldap_enabled)
@@ -3388,6 +3394,7 @@ function show_settings2(data)
 		g.group_nav_pos_offset=0;
 		g.mail_nav_pos_offset=0;
 		g.ldap_nav_pos_offset=0;
+		g.oidc_nav_pos_offset=0;
 		n+="<ul class=\"nav nav-tabs\" role=\"tablist\">";
 		if(nav.general)
 		{
@@ -3407,6 +3414,7 @@ function show_settings2(data)
 			++g.group_nav_pos_offset;
 			++g.mail_nav_pos_offset;
 			++g.ldap_nav_pos_offset;
+			++g.oidc_nav_pos_offset;
 			++g.internet_nav_pos_offset;
 		}
 		if(nav.mail)
@@ -3426,6 +3434,7 @@ function show_settings2(data)
 			++g.user_nav_pos_offset;
 			++g.group_nav_pos_offset;
 			++g.ldap_nav_pos_offset;
+			++g.oidc_nav_pos_offset;
 			++g.internet_nav_pos_offset;
 		}
 		if(nav.ldap)
@@ -3439,6 +3448,25 @@ function show_settings2(data)
 			else
 			{
 				n+="<li><a href=\"javascript: ldapSettings()\">"+trans("ldap_settings")+"</a></li>";
+			}
+
+			++idx;
+			++g.user_nav_pos_offset;
+			++g.group_nav_pos_offset;
+			++g.oidc_nav_pos_offset;
+			++g.internet_nav_pos_offset;
+		}
+		if(nav.oidc)
+		{
+			if(g.settings_nav_pos==-1) g.settings_nav_pos=0;
+			
+			if(g.settings_nav_pos==idx)
+			{
+				n+="<li class=\"active\"><a href=\"javascript: oidcSettings()\">"+trans("oidc_settings")+"</a></li>";
+			}
+			else
+			{
+				n+="<li><a href=\"javascript: oidcSettings()\">"+trans("oidc_settings")+"</a></li>";
 			}
 
 			++idx;
@@ -3927,6 +3955,17 @@ function show_settings2(data)
 			data.settings.ldap_login_enabled = getCheckboxValue(data.settings.ldap_login_enabled);
 			
 			ndata+=dustRender("settings_ldap", data.settings);
+			
+			if(data.saved_ok)
+			{
+				ndata+=dustRender("settings_save_ok");
+			}
+		}
+		else if(data.sa=="oidc")
+		{
+			data.settings.oidc_login_enabled = getCheckboxValue(data.settings.oidc_login_enabled);
+			
+			ndata+=dustRender("settings_oidc", data.settings);
 			
 			if(data.saved_ok)
 			{
@@ -4429,6 +4468,17 @@ g.general_settings_list=[
 "internet_server_bind_port",
 "restore_authkey"
 ];
+g.oidc_settings_list=[
+"oidc_login_enabled",
+"oidc_issuer",
+"oidc_client_id",
+"oidc_client_secret",
+"oidc_redirect_uri",
+"oidc_scopes",
+"oidc_username_claim",
+"oidc_groups_claim",
+"oidc_group_rights_map"
+];
 g.mail_settings_list=[
 "mail_servername",
 "mail_serverport",
@@ -4616,6 +4666,76 @@ function testLdapSettings2(data)
 	I('ldap_test_rights').textContent = ok ? (data.ldap_rights || "") : "";
 	I('ldap_test_err').textContent = ok ? "" : (data.ldap_test || "unknown");
 }
+function saveOidcSettings()
+{	
+	if(!startLoading()) return;
+	var pars="";
+	for(var i=0;i<g.oidc_settings_list.length;++i)
+	{
+		pars+=getPar(g.oidc_settings_list[i]);
+	}
+	new getJSON("settings", "sa=oidc_save"+pars, show_settings2);
+}
+function checkOidcProvider()
+{
+	if(!startLoading()) return;
+	new getJSON("settings", "sa=oidc_check"+getPar("oidc_issuer"), checkOidcProvider2);
+}
+function checkOidcProvider2(data)
+{
+	stopLoading();
+	
+	var el=I("oidc_check_result");
+	if(!el) return;
+	
+	var res;
+	if(data.error)
+	{
+		res={ok: false, msg: trans("oidc_check_no_rights")};
+	}
+	else if(data.oidc_check=="ok")
+	{
+		res={ok: true, msg: trans("oidc_check_ok")};
+	}
+	else
+	{
+		res={ok: false, msg: trans("oidc_check_failed")+" "+data.oidc_check};
+	}
+	
+	el.innerHTML="";
+	var d=document.createElement("div");
+	d.className=res.ok ? "alert alert-success" : "alert alert-danger";
+	var s=document.createElement("strong");
+	s.appendChild(document.createTextNode(res.msg));
+	d.appendChild(s);
+	el.appendChild(d);
+}
+function oidcLogin()
+{
+	if(!startLoading()) return false;
+	new getJSON("oidc_start", "ui=classic", oidcLogin2);
+	return false;
+}
+function oidcLogin2(data)
+{
+	if(!data.url || !data.state)
+	{
+		stopLoading();
+		alert(trans("oidc_start_failed")+(data.error ? " "+data.error : ""));
+		return;
+	}
+	try
+	{
+		sessionStorage.setItem("urbackup_oidc_state", data.state);
+	}
+	catch(e)
+	{
+		stopLoading();
+		alert(trans("oidc_start_failed"));
+		return;
+	}
+	location.href=data.url;
+}
 function getInternetSettings()
 {	
 	if(!I('internet_server')) return "";
@@ -4707,6 +4827,12 @@ function ldapSettings()
 	if(!startLoading()) return;
 	g.settings_nav_pos=g.ldap_nav_pos_offset;
 	new getJSON("settings", "sa=ldap", show_settings2);
+}
+function oidcSettings()
+{
+	if(!startLoading()) return;
+	g.settings_nav_pos=g.oidc_nav_pos_offset;
+	new getJSON("settings", "sa=oidc", show_settings2);
 }
 function internetSettings()
 {
