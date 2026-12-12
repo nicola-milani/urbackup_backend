@@ -10,6 +10,7 @@ import {
   MenuTrigger,
 } from "@fluentui/react-components";
 import { PowerRegular } from "@fluentui/react-icons";
+import { Trans } from "@lingui/macro";
 import { useNavigate } from "react-router-dom";
 
 import { useLogout, useUser } from "../pages/Login";
@@ -48,7 +49,7 @@ export const HeaderBar = () => {
               disabled={logout.isPending}
               onClick={handleLogout}
             >
-              Logout
+              <Trans>Logout</Trans>
             </MenuItem>
           </MenuList>
         </MenuPopover>
