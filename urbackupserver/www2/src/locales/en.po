@@ -15,11 +15,11 @@ msgstr ""
 msgid "Classic interface"
 msgstr ""
 
-#: src/pages/Login.tsx:228
+#: src/pages/Login.tsx:280
 msgid "Logging in..."
 msgstr ""
 
-#: src/pages/Login.tsx:183
+#: src/pages/Login.tsx:235
 msgid "Login"
 msgstr ""
 
@@ -27,11 +27,14 @@ msgstr ""
 #~ msgid "Login:"
 #~ msgstr "Login:"
 
-#: src/pages/Login.tsx:213
+#: src/components/HeaderBar.tsx:52
+msgid "Logout"
+msgstr ""
+
+#: src/pages/Login.tsx:265
 msgid "Password"
 msgstr ""
 
-
-#: src/pages/Login.tsx:200
+#: src/pages/Login.tsx:252
 msgid "Username"
 msgstr ""
