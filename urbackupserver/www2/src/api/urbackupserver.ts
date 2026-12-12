@@ -715,9 +715,18 @@ class UrBackupServer {
   // Check if the current session belongs to a logged in user (or is the
   // anonymous session if no login is needed). Works for every user, unlike
   // requests that need specific rights.
-  // Throws SessionNotFoundError if a login is needed.
+  // Throws SessionNotFoundError only if the server says a login is needed.
+  // Other failures (rate limit, database upgrade, ...) throw a plain Error,
+  // so the saved session is kept.
   checkSession = async () => {
     const resp = (await this.fetchData({}, "login")) as LoginResult;
+    if (resp.upgrading_database || resp.creating_filescache) {
+      throw new Error("Server is not ready");
+    }
+    if (typeof resp.error != "undefined") {
+      // e.g. 3: too many login attempts from this address
+      throw new Error(`Session check failed (error ${resp.error})`);
+    }
     if (!resp.success || (resp.session && resp.session !== this.session)) {
       throw new SessionNotFoundError();
     }
