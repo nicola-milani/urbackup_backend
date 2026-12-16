@@ -416,6 +416,24 @@ namespace
 		return ret;
 	}
 
+	//File access tokens of the Windows account with the same name, as sent by the client
+	//with the file backups (like the LDAP login)
+	std::string fileAccessTokens(IDatabase* db, const std::string& username)
+	{
+		IQuery* q = db->Prepare("SELECT token FROM user_tokens WHERE username=?");
+		q->Bind(strlower(username));
+		db_results res = q->Read();
+		q->Reset();
+
+		std::string ret;
+		for (size_t i = 0; i < res.size(); ++i)
+		{
+			if (!ret.empty()) ret += ";";
+			ret += res[i]["token"];
+		}
+		return ret;
+	}
+
 	std::string jsString(const std::string& str)
 	{
 		static const char hex[] = "0123456789abcdef";
@@ -744,6 +762,12 @@ namespace
 		session->mStr["username"] = username;
 		session->mStr["ldap_rights"] = rights;
 		session->id = SESSION_ID_TOKEN_AUTH;
+
+		std::string fileaccesstokens = fileAccessTokens(helper.getDatabase(), username);
+		if (!fileaccesstokens.empty())
+		{
+			session->mStr["fileaccesstokens"] = fileaccesstokens;
+		}
 
 		result.session = ses;
 	}
