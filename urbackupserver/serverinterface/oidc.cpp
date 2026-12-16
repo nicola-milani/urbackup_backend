@@ -26,7 +26,8 @@
 * <transit session id>.<random state>. oidc_callback removes the transit session
 * (single use), exchanges the code at the token endpoint, checks the ID token
 * claims and creates a new session with the rights of the first group of the
-* token that matches the group to rights mapping. The answer page stores the
+* user that matches the group to rights mapping (groups from the ID token, or
+* from the userinfo endpoint if the ID token has none). The answer page stores the
 * new session only if the browser has the state of oidc_start in its
 * sessionStorage (login CSRF).
 *
@@ -416,8 +417,8 @@ namespace
 		return ret;
 	}
 
-	//File access tokens of the Windows account with the same name, as sent by the client
-	//with the file backups (like the LDAP login)
+	//File access tokens of the Windows account with the same name (not case sensitive)
+	//and of its groups, as sent by the client with the file backups (like the LDAP login)
 	std::string fileAccessTokens(IDatabase* db, const std::string& username)
 	{
 		IQuery* q = db->Prepare("SELECT token FROM user_tokens WHERE username=?");
@@ -746,7 +747,7 @@ namespace
 			rights = greplace("{AUTOCLIENTS}", autoClients(helper.getDatabase(), username), rights);
 		}
 
-		//New session, never part of an URL
+		//New session, never part of a URL
 		std::string ses = helper.generateSession(username);
 		ses_post["ses"] = ses;
 		helper.update(tid, &ses_post, &PARAMS);

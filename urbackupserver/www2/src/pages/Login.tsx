@@ -70,9 +70,9 @@ export const useUser = () => {
         const session = getSessionFromLocalStorage();
 
         if (session) {
-          // Check if session is valid by making a request that every user
-          // may make (a request needing settings rights is refused for e.g.
-          // users that only see the status, which are not logged out then).
+          // Check if session is valid with a request that every user may make.
+          // A request that needs settings rights would be refused for users that
+          // may only see the status, and they must not be logged out because of that.
           // This will throw SessionNotFoundError if you need to login as a user.
           // Anon login will not work if a user exists.
           const resp = await urbackupServer.checkSession();

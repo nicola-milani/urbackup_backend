@@ -592,7 +592,7 @@ export interface LdapSettings {
 
 export interface OidcSettingsVals {
   oidc_login_enabled: boolean; // If true OpenID Connect login is enabled
-  oidc_login_default: boolean; // If true the login page offers only SSO first
+  oidc_login_default: boolean; // If true the login page shows only the SSO button, the other login methods are behind "Other sign-in options"
   oidc_issuer: string; // Issuer URL of the OpenID Connect provider
   oidc_client_id: string; // Client ID registered at the provider
   oidc_client_secret: string; // Client secret, "****" if set and unchanged
@@ -610,7 +610,7 @@ export interface OidcSettings {
 
 export interface OidcCheckResult {
   oidc_check?: string; // "ok" or the error message of the check
-  error?: number; // Set if the user may not change the OIDC settings
+  error?: number; // 1 without a session or without any settings rights
 }
 
 export interface UserRight {
